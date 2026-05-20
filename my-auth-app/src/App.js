@@ -4,19 +4,71 @@ import axios from "axios";
 
 const API = "http://localhost:5000/api";
 
+// ─── EMOJI GRID COMPONENT ────────────
+const EMOJIS = ['🍕','💡','🐱','🌈','🎸','🦊','🍀','🔥','🌸','⚡','🎯','🦋','🍉','🎃','🌙','🐬','🎪','🦄','🏆','🎲'];
+
+function EmojiPicker({ picked, onPick, shuffled }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginBottom: 16 }}>
+      {shuffled.map(em => (
+        <button
+          key={em}
+          onClick={() => onPick(em)}
+          disabled={picked.includes(em)}
+          style={{
+            fontSize: 24, padding: "10px 0", border: "1px solid #ddd",
+            borderRadius: 8, background: picked.includes(em) ? "#f5f5f5" : "#fff",
+            opacity: picked.includes(em) ? 0.4 : 1, cursor: picked.includes(em) ? "default" : "pointer"
+          }}
+        >
+          {em}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function EmojiSlots({ picked }) {
+  return (
+    <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 16 }}>
+      {[0,1,2,3].map(i => (
+        <div key={i} style={{
+          width: 52, height: 52, border: "1px solid #ddd", borderRadius: 8,
+          background: "#f9f9f9", display: "flex", alignItems: "center",
+          justifyContent: "center", fontSize: 24
+        }}>
+          {picked[i] || <span style={{ color: "#ccc", fontSize: 14 }}>{i+1}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ─── REGISTER PAGE ─────────────────────────────────────────────
 function Register() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [picked, setPicked]     = useState([]);
+  const [shuffled]              = useState(() => [...EMOJIS].sort(() => Math.random() - 0.5));
+  const [message, setMessage]   = useState("");
+  const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
 
+  const handlePick = (em) => {
+    if (picked.length >= 4 || picked.includes(em)) return;
+    setPicked(prev => [...prev, em]);
+  };
+
   const handleRegister = async () => {
+    if (picked.length < 4) return setError("Please pick all 4 emojis");
     setError(""); setMessage(""); setLoading(true);
     try {
-      const res = await axios.post(`${API}/auth/register`, { email, password });
+      const res = await axios.post(`${API}/auth/register`, {
+        email,
+        password,
+        emojiSequence: picked.join(","),  
+      });
       setMessage(res.data.message);
       setTimeout(() => navigate("/login"), 1500);
     } catch (err) {
@@ -27,33 +79,27 @@ function Register() {
 
   return (
     <div style={styles.page}>
-      <div style={styles.card}>
+      <div style={{ ...styles.card, maxWidth: 460 }}>
         <h2 style={styles.title}>Create Account</h2>
-        <input
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-        />
-        <input
-          style={styles.input}
-          placeholder="Password (min 6 characters)"
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-        />
-        <button
-          style={styles.button}
-          onClick={handleRegister}
-          disabled={loading}
-        >
-          {loading ? "Creating account..." : "Register"}
-        </button>
-        {message && <p style={styles.success}>{message}</p>}
-        {error && <p style={styles.errorMsg}>{error}</p>}
-        <p style={styles.link}>
-          Already have an account? <Link to="/login">Login here</Link>
+        <input style={styles.input} placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
+        <input style={styles.input} placeholder="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} />
+
+        <p style={{ fontSize: 13, color: "#888", marginBottom: 10 }}>
+          Choose your 4-emoji lock in order:
         </p>
+        <EmojiSlots picked={picked} />
+        <EmojiPicker picked={picked} onPick={handlePick} shuffled={shuffled} />
+
+        <div style={{ display: "flex", gap: 8 }}>
+          <button style={{ ...styles.button, background: "#eee", color: "#333", flex: 0.4 }}
+            onClick={() => setPicked([])}>Clear</button>
+          <button style={{ ...styles.button, flex: 1 }} onClick={handleRegister} disabled={loading}>
+            {loading ? "Creating..." : "Register"}
+          </button>
+        </div>
+        {message && <p style={styles.success}>{message}</p>}
+        {error   && <p style={styles.errorMsg}>{error}</p>}
+        <p style={styles.link}>Already have an account? <Link to="/login">Login here</Link></p>
       </div>
     </div>
   );
@@ -61,55 +107,60 @@ function Register() {
 
 // ─── LOGIN PAGE ────────────────────────────────────────────────
 function Login() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [picked, setPicked]     = useState([]);
+  const [shuffled]              = useState(() => [...EMOJIS].sort(() => Math.random() - 0.5));
+  const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
 
+  const handlePick = (em) => {
+    if (picked.length >= 4 || picked.includes(em)) return;
+    setPicked(prev => [...prev, em]);
+  };
+
   const handleLogin = async () => {
-    setError(""); setMessage(""); setLoading(true);
+    if (picked.length < 4) return setError("Please complete your emoji sequence");
+    setError(""); setLoading(true);
     try {
-      const res = await axios.post(`${API}/auth/login`, { email, password });
+      const res = await axios.post(`${API}/auth/login`, {
+        email,
+        password,
+        emojiSequence: picked.join(","),  
+      });
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("userEmail", email);
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.message || "Invalid credentials");
+      setPicked([]);
     }
     setLoading(false);
   };
 
   return (
     <div style={styles.page}>
-      <div style={styles.card}>
+      <div style={{ ...styles.card, maxWidth: 460 }}>
         <h2 style={styles.title}>Welcome Back</h2>
-        <input
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-        />
-        <input
-          style={styles.input}
-          placeholder="Password"
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-        />
-        <button
-          style={styles.button}
-          onClick={handleLogin}
-          disabled={loading}
-        >
-          {loading ? "Logging in..." : "Login"}
-        </button>
-        {message && <p style={styles.success}>{message}</p>}
-        {error && <p style={styles.errorMsg}>{error}</p>}
-        <p style={styles.link}>
-          No account? <Link to="/">Register here</Link>
+        <input style={styles.input} placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
+        <input style={styles.input} placeholder="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} />
+
+        <p style={{ fontSize: 13, color: "#888", marginBottom: 10 }}>
+          Enter your emoji sequence in the same order:
         </p>
+        <EmojiSlots picked={picked} />
+        <EmojiPicker picked={picked} onPick={handlePick} shuffled={shuffled} />
+
+        <div style={{ display: "flex", gap: 8 }}>
+          <button style={{ ...styles.button, background: "#eee", color: "#333", flex: 0.4 }}
+            onClick={() => setPicked([])}>Clear</button>
+          <button style={{ ...styles.button, flex: 1 }} onClick={handleLogin} disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
+          </button>
+        </div>
+        {error && <p style={styles.errorMsg}>{error}</p>}
+        <p style={styles.link}>No account? <Link to="/">Register here</Link></p>
       </div>
     </div>
   );

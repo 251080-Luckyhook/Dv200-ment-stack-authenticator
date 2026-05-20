@@ -13,12 +13,30 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+const removeStaleUsernameIndex = async () => {
+  try {
+    const collection = mongoose.connection.db.collection('users');
+    const indexes = await collection.indexes();
+    const usernameIndex = indexes.find(idx => idx.name === 'username_1' || (idx.key && idx.key.username === 1));
+    if (!usernameIndex) return;
+
+    await collection.dropIndex(usernameIndex.name);
+    console.log('Dropped stale username index from users collection');
+  } catch (err) {
+    if (err.codeName === 'IndexNotFound' || /index not found/i.test(err.message)) return;
+    console.log(' Could not remove stale username index:', err.message);
+  }
+};
+
 // ─── CONNECT TO MONGODB ────────────────────────────────────────
 mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB connected"))
+  .then(async () => {
+    console.log(" MongoDB connected");
+    await removeStaleUsernameIndex();
+  })
   .catch(err => {
     const uri = (process.env.MONGO_URI || "").replace(/:\/\/([^:]+):([^@]+)@/,'://$1:***@');
-    console.log("❌ DB error:", err);
+    console.log(" DB error:", err);
     console.log("   MONGO_URI(host/format only):", uri);
   });
 
@@ -34,7 +52,7 @@ const logActivity = async (userId, action, req) => {
 // ─── REGISTER ──────────────────────────────────────────────────
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, emojiSequence, username } = req.body;
 
     if (!email || !password)
       return res.status(400).json({ message: "Email and password required" });
@@ -46,10 +64,18 @@ app.post("/api/auth/register", async (req, res) => {
     if (existing)
       return res.status(400).json({ message: "Email already registered" });
 
-    const salt           = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const salt            = await bcrypt.genSalt(10);
+    const hashedPassword  = await bcrypt.hash(password, salt);
+    const hashedEmoji     = await bcrypt.hash(emojiSequence, salt);
 
-    const user = await User.create({ email, password: hashedPassword });
+    const userData = {
+      email,
+      password: hashedPassword,
+      emojiSequence: hashedEmoji,
+    };
+    if (username) userData.username = username;
+
+    const user = await User.create(userData);
 
     await logActivity(user._id, "register", req);
 
@@ -63,7 +89,7 @@ app.post("/api/auth/register", async (req, res) => {
 // ─── LOGIN ─────────────────────────────────────────────────────
 app.post("/api/auth/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+      const { email, password, emojiSequence } = req.body;
 
     const user = await User.findOne({ email });
     if (!user)
@@ -73,6 +99,12 @@ app.post("/api/auth/login", async (req, res) => {
     if (!isMatch) {
       await logActivity(user._id, "failed_login", req);
       return res.status(400).json({ message: "Invalid email or password" });
+    }
+
+    const emojiMatch = await bcrypt.compare(emojiSequence, user.emojiSequence);
+    if (!emojiMatch) {
+      await logActivity(user._id, "failed_login", req);
+      return res.status(400).json({ message: "Invalid emoji sequence" });
     }
 
     const token = jwt.sign(

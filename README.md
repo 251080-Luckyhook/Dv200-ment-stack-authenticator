@@ -81,3 +81,6 @@ react · react-router-dom · axios
 
 Evaluation criteria addressed
 CriteriaHow it is metCreativity (30%)Emoji sequence grid — visual, memory-based, shuffled each timeFunctionality (25%)Full register, login, logout, and dashboard flowCode quality (20%)Modular routes, middleware, and models in separate filesSecurity / API (15%)bcrypt hashing, JWT auth, protected endpointsREADME + video (10%)This file + demo video
+
+Demo Video
+https://drive.google.com/drive/folders/1gXqxmu59mzHuRRh3SF4V71N0nLC89b1M?usp=sharing
